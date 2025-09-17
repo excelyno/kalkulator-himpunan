@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalkulator Himpunan Lanjutan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .calc-btn {
+            @apply w-full h-full rounded-lg shadow-sm text-lg font-semibold transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 flex items-center justify-center;
+        }
+        .set-btn {
+            @apply calc-btn bg-green-100 text-green-800 hover:bg-green-200 focus:ring-green-500 py-2;
+        }
+        .op-btn {
+            @apply calc-btn bg-teal-200 text-teal-800 hover:bg-teal-300 focus:ring-teal-500 text-2xl;
+        }
+        .group-btn {
+            @apply calc-btn bg-green-50 text-green-700 hover:bg-green-100 focus:ring-green-500 text-xl;
+        }
+        .ctrl-btn {
+            @apply calc-btn bg-lime-100 text-lime-800 hover:bg-lime-200 focus:ring-lime-500 text-sm;
+        }
+    </style>
+</head>
+<body class="bg-green-50 flex items-center justify-center min-h-screen p-4">
+
+    <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-lg w-full max-w-4xl">
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-green-900">Kalkulator Himpunan Lanjutan</h1>
+            <p class="text-green-700 mt-2">Tambah himpunan dan bangun operasi kompleks seperti menggunakan kalkulator fisik.</p>
+        </div>
+
+        <!-- Input Himpunan Dinamis -->
+        <div class="border-b border-green-100 pb-6 mb-6">
+            <div id="sets-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                    <label for="semesta" class="block text-sm font-medium text-green-800 mb-1">Himpunan Semesta (U)</label>
+                    <input type="text" id="semesta" class="w-full p-2 border border-green-200 rounded-md shadow-sm focus:ring-green-500 focus:border-green-500" placeholder="1, 2, ..., 10">
+                </div>
+            </div>
+            <div class="mt-4">
+                <button id="add-set-btn" class="text-sm font-semibold text-green-600 hover:text-green-800">+ Tambah Himpunan</button>
+            </div>
+        </div>
+
+        <!-- Pembangun Operasi -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div>
+                <label class="block text-sm font-medium text-green-800 mb-2">Operasi yang Dibangun</label>
+                <div id="expression-display" class="w-full p-3 bg-green-100 border border-green-200 rounded-md mb-4 text-2xl font-mono h-20 overflow-x-auto flex items-center"></div>
+            </div>
+            <div class="p-4 bg-green-50/50 rounded-xl">
+                 <div id="calculator-grid" class="grid grid-cols-4 gap-3">
+                    <!-- Baris Himpunan (dinamis) -->
+                    <!-- Baris Operator -->
+                    <button class="op-btn" data-op="∪">∪</button>
+                    <button class="op-btn" data-op="∩">∩</button>
+                    <button class="op-btn" data-op="-">-</button>
+                    <button class="op-btn" data-op="Δ">Δ</button>
+                    <button class="group-btn" data-op="(">(</button>
+                    <button class="group-btn" data-op=")">)</button>
+                    <button class="op-btn" data-op="'">'</button>
+                    <button id="backspace-btn" class="ctrl-btn">Hapus</button>
+                 </div>
+                 <div id="set-buttons" class="grid grid-cols-4 gap-3 mt-3"></div>
+                 <button id="clear-btn" class="ctrl-btn w-full mt-3 py-3">Bersihkan Semua</button>
+            </div>
+        </div>
+
+        <!-- Tombol dan Hasil -->
+        <div class="text-center mt-8">
+            <button id="hitung" class="bg-green-600 text-white font-bold py-3 px-8 rounded-lg shadow-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-all duration-200 text-lg">
+                = Hitung
+            </button>
+        </div>
+
+        <div id="hasil-container" class="mt-8 border-t border-green-100 pt-6 hidden"></div>
+    </div>
+
+    <script>
+        let setCounter = 2; 
+        let expression = [];
+
+        const setsContainer = document.getElementById('sets-container');
+        const addSetBtn = document.getElementById('add-set-btn');
+        const setButtonsContainer = document.getElementById('set-buttons');
+        const expressionDisplay = document.getElementById('expression-display');
+        const hasilContainer = document.getElementById('hasil-container');
+
+        function addSetInput(setName) {
+            const div = document.createElement('div');
+            div.innerHTML = `
+                <label for="himpunan${setName}" class="block text-sm font-medium text-green-800 mb-1">Himpunan ${setName}</label>
+                <input type="text" id="himpunan${setName}" data-set-name="${setName}" class="w-full p-2 border border-green-200 rounded-md shadow-sm focus:ring-green-500 focus:border-green-500" placeholder="e.g., 1, 2, 3">
+            `;
+            setsContainer.appendChild(div);
+            updateSetButtons();
+        }
+
+        function updateSetButtons() {
+            setButtonsContainer.innerHTML = '';
+            const inputs = setsContainer.querySelectorAll('input[data-set-name]');
+            inputs.forEach(input => {
+                const name = input.dataset.setName;
+                const btn = document.createElement('button');
+                btn.className = 'set-btn';
+                btn.textContent = name;
+                btn.onclick = () => addToExpression(name, 'set');
+                setButtonsContainer.appendChild(btn);
+            });
+        }
+        
+        function updateExpressionDisplay() {
+            expressionDisplay.textContent = expression.map(e => e.value).join(' ');
+        }
+
+        function addToExpression(value, type) {
+            expression.push({ value, type });
+            updateExpressionDisplay();
+        }
+
+        const parseSet = (inputStr) => {
+            if (!inputStr) return new Set();
+            return new Set(inputStr.split(',').map(item => item.trim()).filter(Boolean).map(Number));
+        };
+
+        const formatSet = (set) => {
+            if (!set || set.size === 0) return "{}";
+            return `{${Array.from(set).sort((a, b) => a - b).join(', ')}}`;
+        };
+        
+        const operations = {
+            '∪': { func: (b, a) => new Set([...a, ...b]), precedence: 2, type: 'binary', name: 'Gabungan' },
+            '∩': { func: (b, a) => new Set([...a].filter(x => b.has(x))), precedence: 3, type: 'binary', name: 'Irisan' },
+            '-': { func: (b, a) => new Set([...a].filter(x => !b.has(x))), precedence: 2, type: 'binary', name: 'Selisih' },
+            'Δ': { func: (b, a) => new Set([...[...a].filter(x => !b.has(x)), ...[...b].filter(x => !a.has(x))]), precedence: 2, type: 'binary', name: 'Beda Setangkup' },
+            "'": { func: (a, u) => new Set([...u].filter(x => !a.has(x))), precedence: 4, type: 'unary', name: 'Komplemen' }
+        };
+
+        function evaluateExpression(expressionTokens, allSets) {
+            const steps = [];
+            const outputQueue = [];
+            const operatorStack = [];
+            
+            expressionTokens.forEach(token => {
+                if (token.type === 'set') outputQueue.push(token);
+                else if (operations[token.value]) {
+                    const op1 = operations[token.value];
+                    while (operatorStack.length > 0) {
+                        const topOp = operatorStack[operatorStack.length - 1];
+                        if (topOp.value === '(' || op1.precedence > operations[topOp.value]?.precedence) break;
+                        outputQueue.push(operatorStack.pop());
+                    }
+                    operatorStack.push(token);
+                } else if (token.value === '(') operatorStack.push(token);
+                else if (token.value === ')') {
+                    while (operatorStack.length > 0 && operatorStack[operatorStack.length-1].value !== '(') outputQueue.push(operatorStack.pop());
+                    if (operatorStack[operatorStack.length - 1]?.value === '(') operatorStack.pop();
+                    else throw new Error("Tanda kurung tidak cocok");
+                }
+            });
+
+            while(operatorStack.length > 0) {
+                const op = operatorStack.pop();
+                if (op.value === '(') throw new Error("Tanda kurung tidak cocok");
+                outputQueue.push(op);
+            }
+            
+            const evaluationStack = [];
+            outputQueue.forEach(token => {
+                if (token.type === 'set') {
+                    evaluationStack.push({ name: token.value, value: allSets[token.value] });
+                } else if (operations[token.value]) {
+                    const op = operations[token.value];
+                    let newName, description;
+
+                    if (op.type === 'unary') {
+                        const operand = evaluationStack.pop();
+                        if (!operand) throw new Error("Ekspresi tidak valid");
+                        const result = op.func(operand.value, allSets.U);
+                        newName = `${operand.name}'`;
+                        description = `Menghitung ${op.name} dari ${operand.name} (${newName})`;
+                        steps.push({ description, result: formatSet(result) });
+                        evaluationStack.push({ name: newName, value: result });
+                    } else {
+                        const op2 = evaluationStack.pop();
+                        const op1 = evaluationStack.pop();
+                         if (!op1 || !op2) throw new Error("Ekspresi tidak valid");
+                        const result = op.func(op2.value, op1.value);
+                        newName = `(${op1.name} ${token.value} ${op2.name})`;
+                        description = `${op.name} antara ${op1.name} dan ${op2.name}`;
+                        steps.push({ description, result: formatSet(result) });
+                        evaluationStack.push({ name: newName, value: result });
+                    }
+                }
+            });
+
+            if (evaluationStack.length !== 1) throw new Error("Format ekspresi tidak valid");
+            return { result: evaluationStack[0].value, steps };
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            addSetInput('A');
+            addSetInput('B');
+            
+            document.querySelectorAll('.op-btn, .group-btn').forEach(btn => {
+                btn.onclick = () => addToExpression(btn.dataset.op, 'operator');
+            });
+
+            addSetBtn.addEventListener('click', () => {
+                addSetInput(String.fromCharCode(65 + setCounter));
+                setCounter++;
+            });
+            
+            document.getElementById('backspace-btn').addEventListener('click', () => {
+                expression.pop();
+                updateExpressionDisplay();
+            });
+
+            document.getElementById('clear-btn').addEventListener('click', () => {
+                expression = [];
+                updateExpressionDisplay();
+            });
+            
+            document.getElementById('hitung').addEventListener('click', () => {
+                try {
+                    const allSets = { U: parseSet(document.getElementById('semesta').value) };
+                    setsContainer.querySelectorAll('input[data-set-name]').forEach(input => {
+                        allSets[input.dataset.setName] = parseSet(input.value);
+                    });
+
+                    if (expression.length === 0) throw new Error("Operasi belum dibuat.");
+
+                    const { result, steps } = evaluateExpression(expression, allSets);
+
+                    let stepsHtml = '';
+                    if (steps.length > 1) {
+                         stepsHtml += '<h3 class="text-lg font-semibold text-green-800 mb-3">Langkah Perhitungan:</h3><ol class="list-decimal list-inside space-y-2">';
+                         steps.forEach(step => {
+                            stepsHtml += `
+                                <li class="text-green-700">
+                                    ${step.description}, hasilnya adalah <span class="font-mono bg-green-200 text-green-900 px-2 py-1 rounded">${step.result}</span>
+                                </li>
+                            `;
+                         });
+                         stepsHtml += '</ol>';
+                    }
+
+                    hasilContainer.innerHTML = `
+                        <h2 class="text-xl font-bold text-green-800 mb-4 text-center">Hasil Perhitungan</h2>
+                        <div class="bg-green-50 p-6 rounded-lg">
+                            <p class="text-sm font-medium text-green-700">Operasi yang dihitung:</p>
+                            <p class="text-xl font-semibold text-teal-600 mb-4 font-mono">${expression.map(e => e.value).join(' ')}</p>
+                            <div class="border-t border-green-100 pt-4 mt-4">
+                                <p class="text-sm font-medium text-green-700">Hasil Akhir:</p>
+                                <p class="text-3xl font-bold text-green-800 text-center tracking-wider font-mono bg-green-200 text-green-900 py-3 rounded-md">${formatSet(result)}</p>
+                            </div>
+                            ${stepsHtml ? `<div class="border-t border-green-100 pt-4 mt-6">${stepsHtml}</div>` : ''}
+                        </div>
+                    `;
+                } catch (e) {
+                     hasilContainer.innerHTML = `
+                        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative" role="alert">
+                            <strong class="font-bold">Error!</strong>
+                            <span class="block sm:inline">${e.message || 'Terjadi kesalahan saat perhitungan.'}</span>
+                        </div>
+                     `;
+                } finally {
+                    hasilContainer.classList.remove('hidden');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
+
+
