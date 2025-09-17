@@ -6,6 +6,9 @@
     <title>Kalkulator Himpunan Lanjutan</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Library untuk Diagram Venn -->
+    <script src="https://d3js.org/d3.v4.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/venn.js/venn.min.js"></script>
     <style>
         body {
             font-family: 'Inter', sans-serif;
@@ -25,6 +28,24 @@
         .ctrl-btn {
             @apply calc-btn bg-lime-100 text-lime-800 hover:bg-lime-200 focus:ring-lime-500 text-sm;
         }
+        .gemini-btn {
+            @apply bg-green-50 text-green-800 font-semibold py-2 px-4 rounded-lg shadow-sm hover:bg-green-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-all duration-200;
+        }
+        /* Style untuk Diagram Venn */
+        #venn-diagram .venn-circle path {
+            stroke-width: 3;
+            stroke-opacity: 1;
+        }
+        #venn-diagram .venn-circle text {
+            font-weight: 600;
+            font-size: 1.25rem;
+        }
+        #venn-diagram .venn-intersection text {
+             font-family: 'Inter', sans-serif;
+             font-size: 0.8rem;
+             font-weight: 500;
+             fill: #333;
+        }
     </style>
 </head>
 <body class="bg-green-50 flex items-center justify-center min-h-screen p-4">
@@ -32,7 +53,7 @@
     <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-lg w-full max-w-4xl">
         <div class="text-center mb-8">
             <h1 class="text-3xl font-bold text-green-900">Kalkulator Himpunan Lanjutan</h1>
-            <p class="text-green-700 mt-2">Tambah himpunan dan bangun operasi kompleks seperti menggunakan kalkulator fisik.</p>
+            <p class="text-green-700 mt-2">Tambah himpunan, bangun operasi kompleks, dan dapatkan penjelasan dengan bantuan AI.</p>
         </div>
 
         <!-- Input Himpunan Dinamis -->
@@ -56,7 +77,6 @@
             </div>
             <div class="p-4 bg-green-50/50 rounded-xl">
                  <div id="calculator-grid" class="grid grid-cols-4 gap-3">
-                    <!-- Baris Himpunan (dinamis) -->
                     <!-- Baris Operator -->
                     <button class="op-btn" data-op="∪">∪</button>
                     <button class="op-btn" data-op="∩">∩</button>
@@ -203,6 +223,139 @@
             if (evaluationStack.length !== 1) throw new Error("Format ekspresi tidak valid");
             return { result: evaluationStack[0].value, steps };
         }
+        
+        async function callGeminiAPI(prompt, container) {
+            container.innerHTML = `<div class="text-center p-4 text-green-700">✨ Menganalisis dan Mencari Jawaban...</div>`;
+            
+            const apiKey = ""; // API key will be provided by the environment.
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }]
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API request failed with status ${response.status}`);
+                }
+
+                const result = await response.json();
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (text) {
+                    let htmlText = text
+                        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') 
+                        .replace(/\n\s?\*\s/g, '</li><li class="ml-4">')
+                        .replace(/\n/g, '<br>');
+                    
+                    if (htmlText.includes('</li>')) {
+                         htmlText = '<ul>' + htmlText.replace(/<br>/g, '') + '</ul>';
+                         htmlText = htmlText.replace("<ul></li>", "<ul>");
+                    }
+                    
+                    container.innerHTML = `<div class="p-4 bg-lime-50/50 rounded-lg text-gray-800">${htmlText}</div>`;
+                } else {
+                    throw new Error("Tidak ada konten yang diterima dari API.");
+                }
+            } catch (error) {
+                console.error("Gemini API Error:", error);
+                container.innerHTML = `<div class="p-4 bg-red-100 text-red-700 rounded-lg">Maaf, terjadi kesalahan saat menghubungi AI. Silakan coba lagi.</div>`;
+            }
+        }
+
+
+        function generateVennDiagram(allSets) {
+            const diagramContainer = document.getElementById('diagram-container');
+            const vennDiv = document.getElementById('venn-diagram');
+            const outsideDiv = document.getElementById('outside-elements');
+            
+            vennDiv.innerHTML = '';
+            outsideDiv.innerHTML = '';
+            
+            const setKeys = Object.keys(allSets).filter(k => k !== 'U');
+            
+            if (setKeys.length < 2 || setKeys.length > 3) {
+                diagramContainer.innerHTML = `<p class="text-center text-green-700 p-4">Diagram Venn hanya dapat dibuat untuk 2 atau 3 himpunan.</p>`;
+                return;
+            }
+
+            const unionOfAllSets = new Set();
+            setKeys.forEach(key => { allSets[key].forEach(el => unionOfAllSets.add(el)) });
+            const outsideElements = new Set([...allSets.U].filter(x => !unionOfAllSets.has(x)));
+            outsideDiv.textContent = `Luar: {${Array.from(outsideElements).sort((a,b)=>a-b).join(', ')}}`;
+
+            const chartData = [];
+            setKeys.forEach(key => chartData.push({ sets: [key], size: allSets[key].size }));
+            
+            if (setKeys.length >= 2) {
+                chartData.push({ sets: ['A', 'B'], size: new Set([...allSets.A].filter(x => allSets.B.has(x))).size });
+            }
+            if (setKeys.length === 3) {
+                chartData.push({ sets: ['A', 'C'], size: new Set([...allSets.A].filter(x => allSets.C.has(x))).size });
+                chartData.push({ sets: ['B', 'C'], size: new Set([...allSets.B].filter(x => allSets.C.has(x))).size });
+                chartData.push({ sets: ['A', 'B', 'C'], size: new Set([...allSets.A].filter(x => allSets.B.has(x) && allSets.C.has(x))).size });
+            }
+
+            const chart = venn.VennDiagram();
+            d3.select("#venn-diagram").datum(chartData).call(chart);
+            
+            const colors = { A: '#6ee7b7', B: '#2dd4bf', C: '#a3e635' }; 
+            d3.selectAll("#venn-diagram .venn-circle path")
+              .style("fill-opacity", .5)
+              .style("stroke", d => colors[d.sets[0]]);
+            
+            d3.selectAll("#venn-diagram .venn-circle text")
+                .style("fill", d => colors[d.sets[0]])
+                .style("filter", "brightness(0.4)");
+                
+            function getPartitionElements(partition) {
+                let currentSet = new Set(allSets.U);
+                setKeys.forEach(key => {
+                    const sourceSet = allSets[key];
+                    if (partition.includes(key)) {
+                        currentSet = new Set([...currentSet].filter(x => sourceSet.has(x)));
+                    } else {
+                        currentSet = new Set([...currentSet].filter(x => !sourceSet.has(x)));
+                    }
+                });
+                return Array.from(currentSet).sort((a,b) => a - b);
+            }
+
+            d3.select("#venn-diagram").selectAll("g.venn-intersection")
+                .each(function(d) {
+                    const textElement = d3.select(this).select("text");
+                    if (textElement.empty()) return;
+
+                    const elements = getPartitionElements(d.sets);
+                    const bbox = textElement.node().getBBox();
+                    const centerX = bbox.x + bbox.width / 2;
+                    const centerY = bbox.y + bbox.height / 2;
+                    textElement.remove();
+
+                    if (elements.length > 0) {
+                        const elem = d3.select(this);
+                        const content = elements.join(', ');
+                        const foWidth = 90, foHeight = 70;
+
+                        elem.append("foreignObject")
+                            .attr("x", centerX - foWidth / 2)
+                            .attr("y", centerY - foHeight / 2)
+                            .attr("width", foWidth)
+                            .attr("height", foHeight)
+                        .append("xhtml:div")
+                            .style("display", "flex").style("align-items", "center").style("justify-content", "center")
+                            .style("width", "100%").style("height", "100%").style("font-size", "11px")
+                            .style("text-align", "center").style("color", "#1e293b").style("word-wrap", "break-word")
+                            .html(content);
+                    }
+                });
+        }
 
         document.addEventListener('DOMContentLoaded', () => {
             addSetInput('A');
@@ -213,8 +366,12 @@
             });
 
             addSetBtn.addEventListener('click', () => {
-                addSetInput(String.fromCharCode(65 + setCounter));
-                setCounter++;
+                if (setCounter < 3) { 
+                    addSetInput(String.fromCharCode(65 + setCounter));
+                    setCounter++;
+                } else {
+                    alert("Diagram Venn saat ini hanya mendukung hingga 3 himpunan (A, B, C).");
+                }
             });
             
             document.getElementById('backspace-btn').addEventListener('click', () => {
@@ -242,11 +399,7 @@
                     if (steps.length > 1) {
                          stepsHtml += '<h3 class="text-lg font-semibold text-green-800 mb-3">Langkah Perhitungan:</h3><ol class="list-decimal list-inside space-y-2">';
                          steps.forEach(step => {
-                            stepsHtml += `
-                                <li class="text-green-700">
-                                    ${step.description}, hasilnya adalah <span class="font-mono bg-green-200 text-green-900 px-2 py-1 rounded">${step.result}</span>
-                                </li>
-                            `;
+                            stepsHtml += `<li class="text-green-700">${step.description}, hasilnya adalah <span class="font-mono bg-green-200 text-green-900 px-2 py-1 rounded">${step.result}</span></li>`;
                          });
                          stepsHtml += '</ol>';
                     }
@@ -262,7 +415,63 @@
                             </div>
                             ${stepsHtml ? `<div class="border-t border-green-100 pt-4 mt-6">${stepsHtml}</div>` : ''}
                         </div>
+                        
+                        <div class="text-center mt-6">
+                             <button id="generate-diagram-btn" class="bg-teal-500 text-white font-bold py-2 px-6 rounded-lg shadow-md hover:bg-teal-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500 transition-all duration-200">Buat Diagram Venn</button>
+                        </div>
+                        <div id="diagram-container" class="mt-6 hidden">
+                            <div class="relative border-2 border-green-200 rounded-lg p-4 min-h-[300px]">
+                                <span class="absolute top-2 left-2 text-3xl font-bold text-green-300">U</span>
+                                <div id="venn-diagram" class="flex justify-center items-center w-full h-full"></div>
+                                <div id="outside-elements" class="absolute top-2 right-2 font-mono text-green-800"></div>
+                            </div>
+                        </div>
+
+                        <div class="mt-8 border-t border-green-100 pt-6">
+                            <h3 class="text-lg font-semibold text-green-800 mb-4 text-center">✨ Ditenagai oleh AI</h3>
+                            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                                <button id="explain-result-btn" class="gemini-btn">✨ Jelaskan Hasil Ini</button>
+                                <button id="generate-problem-btn" class="gemini-btn">✨ Buat Soal Cerita</button>
+                            </div>
+                            <div id="gemini-response-container" class="mt-4"></div>
+                        </div>
                     `;
+
+                    document.getElementById('generate-diagram-btn').addEventListener('click', () => {
+                        const diagramContainer = document.getElementById('diagram-container');
+                        diagramContainer.classList.toggle('hidden');
+                        if(!diagramContainer.classList.contains('hidden')) {
+                            const currentSets = { U: parseSet(document.getElementById('semesta').value) };
+                            setsContainer.querySelectorAll('input[data-set-name]').forEach(input => {
+                                currentSets[input.dataset.setName] = parseSet(input.value);
+                            });
+                            generateVennDiagram(currentSets);
+                        }
+                    });
+                    
+                    document.getElementById('explain-result-btn').addEventListener('click', () => {
+                        const geminiContainer = document.getElementById('gemini-response-container');
+                        const opString = expression.map(e => e.value).join(' ');
+                        const resultString = formatSet(result);
+                        
+                        const uString = formatSet(allSets.U);
+                        const setStrings = Object.keys(allSets).filter(k => k !== 'U').map(k => `Himpunan ${k} = ${formatSet(allSets[k])}`).join(', ');
+
+                        const prompt = `Anda adalah seorang guru matematika yang ramah. Jelaskan secara sederhana arti dari operasi himpunan "${opString}" yang menghasilkan "${resultString}". Gunakan konteks dari himpunan berikut: Himpunan Semesta U = ${uString}, dan ${setStrings}. Berikan penjelasan dalam satu atau dua paragraf singkat.`;
+                        
+                        callGeminiAPI(prompt, geminiContainer);
+                    });
+                    
+                    document.getElementById('generate-problem-btn').addEventListener('click', () => {
+                        const geminiContainer = document.getElementById('gemini-response-container');
+                         const uString = formatSet(allSets.U);
+                        const setStrings = Object.keys(allSets).filter(k => k !== 'U').map(k => `Himpunan ${k} = ${formatSet(allSets[k])}`).join(', ');
+
+                        const prompt = `Buat sebuah soal cerita singkat dan menarik tentang himpunan untuk pelajar. Gunakan data berikut: Himpunan Semesta U = ${uString}, dan ${setStrings}. Beri nama atau konteks pada setiap himpunan (misalnya, 'siswa yang suka apel' atau 'buku fiksi'). Setelah soal cerita, berikan satu pertanyaan terkait operasi himpunan (contoh: irisan atau gabungan) dan sertakan jawabannya.`;
+
+                        callGeminiAPI(prompt, geminiContainer);
+                    });
+
                 } catch (e) {
                      hasilContainer.innerHTML = `
                         <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative" role="alert">
@@ -278,5 +487,4 @@
     </script>
 </body>
 </html>
-
 
